@@ -188,7 +188,7 @@ import ApplicationServices
         let pb = NSPasteboard.general
         guard pb.changeCount != count else { return }
         count = pb.changeCount
-        guard pb.types?.contains(Self.concealed) != true,
+        guard Prefs.shared[.clipHistory], pb.types?.contains(Self.concealed) != true,
               let s = pb.string(forType: .string),
               !s.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         items.removeAll { $0 == s }

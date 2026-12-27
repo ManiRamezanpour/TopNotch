@@ -88,7 +88,6 @@ struct RedesignedCollapsed: View {
                 right.frame(maxWidth: .infinity, alignment: .trailing)
             }
             .frame(height: s.notch.height)
-            .padding(.horizontal, 8)
 
             if let f = s.flash {
                 ToastRedesigned(f: f).id(f.id)
@@ -102,7 +101,7 @@ struct RedesignedCollapsed: View {
     }
 
     @ViewBuilder var left: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 7) {
             let yours = agents.live.filter { $0.state == .wait }.count
             if !bridge.asks.isEmpty {
                 HStack(spacing: 3) {
@@ -110,28 +109,33 @@ struct RedesignedCollapsed: View {
                         .font(.system(size: 9, weight: .bold))
                         .symbolEffect(.pulse, isActive: true)
                         .foregroundStyle(Color.amber)
-                    Text("\(bridge.asks.count)").font(.system(size: 10, weight: .bold)).foregroundStyle(Color.amber)
+                    Text("\(bridge.asks.count)").fixedSize().font(.system(size: 10, weight: .bold)).foregroundStyle(Color.amber)
                         .shadow(color: .amber.opacity(0.6), radius: 3)
                 }
             }
-            if agents.live.count > yours {
+            let pin = Prefs.shared
+            if pin[.notchAI], agents.live.count > yours {
                 HStack(spacing: 3) {
                     Image(systemName: "sparkle")
                         .font(.system(size: 9, weight: .bold))
                         .symbolEffect(.pulse, isActive: true)
                         .foregroundStyle(Color.neon)
-                    Text("\(agents.live.count - yours)").font(.system(size: 10, weight: .bold)).foregroundStyle(Color.neon)
+                    Text("\(agents.live.count - yours)").fixedSize().font(.system(size: 10, weight: .bold)).foregroundStyle(Color.neon)
                         .shadow(color: .neon.opacity(0.6), radius: 3)
                 }
             }
-            if yours > 0 {
+            if pin[.notchAI], yours > 0 {
                 HStack(spacing: 3) {
                     Image(systemName: "hand.wave.fill").font(.system(size: 9, weight: .bold)).foregroundStyle(Color.amber)
-                    Text("\(yours)").font(.system(size: 10, weight: .bold)).foregroundStyle(Color.amber)
+                    Text("\(yours)").fixedSize().font(.system(size: 10, weight: .bold)).foregroundStyle(Color.amber)
                         .shadow(color: .amber.opacity(0.6), radius: 3)
                 }
             }
-            if music.playing {
+            if FocusTimer.shared.running {
+                TimelineView(.periodic(from: .now, by: 0.5)) { tl in
+                    Text(clock(FocusTimer.shared.left(tl.date).rounded(.up))).font(.system(size: 10, weight: .bold)).monospacedDigit().foregroundStyle(Color.hot).fixedSize()
+                }
+            } else if pin[.notchMusic], music.playing, bridge.asks.isEmpty {  // a waiting question takes the room
                 HStack(spacing: 4) {
                     if let a = music.art {
                         Image(nsImage: a).resizable().frame(width: 14, height: 14).clipShape(RoundedRectangle(cornerRadius: 3))
@@ -143,7 +147,7 @@ struct RedesignedCollapsed: View {
     }
 
     @ViewBuilder var right: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 7) {
             if stats.thermal.rawValue >= ProcessInfo.ThermalState.serious.rawValue {
                 Image(systemName: "flame.fill")
                     .font(.system(size: 9, weight: .bold)).foregroundStyle(Color.hot)
@@ -151,13 +155,15 @@ struct RedesignedCollapsed: View {
             } else if stats.cpu > 0.85 {
                 HStack(spacing: 3) {
                     Image(systemName: "cpu").font(.system(size: 9, weight: .bold)).foregroundStyle(Color.hot)
-                    Text("\(Int(stats.cpu * 100))%").font(.system(size: 10, weight: .bold)).foregroundStyle(Color.hot)
+                    Text("\(Int(stats.cpu * 100))%").fixedSize().font(.system(size: 10, weight: .bold)).foregroundStyle(Color.hot)
                         .shadow(color: .hot.opacity(0.6), radius: 3)
                 }
             }
+            if Prefs.shared[.notchBadges] {
             MsgBadge(icon: "paperplane.fill", color: .tg, count: notifs.badges["Telegram"])
             MsgBadge(icon: "phone.bubble.fill", color: .wa, count: notifs.badges["WhatsApp"])
             MsgBadge(icon: "number", color: .slack, count: notifs.badges["Slack"])
+            }
         }
     }
 }
@@ -173,8 +179,15 @@ struct RedesignedExpanded: View {
             // two equal halves around a hole the notch's width, so nothing slides under it
             HStack(spacing: 0) {
                 HStack(spacing: 2) {
+                    Button { withAnimation(spring) { s.detail = false } } label: {
+                        Image(systemName: "chevron.left").font(.system(size: 11, weight: .bold)).foregroundStyle(Color.fg)
+                            .frame(width: 24, height: 24).background(Color.white.opacity(0.13), in: Circle())
+                    }
+                    .padding(.trailing, 4)
+                    .help("back to the panel")
+                    .accessibilityLabel("Back")
                     ForEach(Tab.allCases, id: \.self) { t in
-                        TabButtonRedesigned(tab: t, isSelected: s.tab == t, unseen: t == .msgs ? notifs.unseen : 0, ns: ns) {
+                        TabButtonRedesigned(tab: t, isSelected: s.tab == t, unseen: t == .msgs ? notifs.unseen : 0, tint: t == .music ? music.tint : t.accent, ns: ns) {
                             withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) { s.tab = t }
                         }
                     }
@@ -211,7 +224,7 @@ struct RedesignedExpanded: View {
 }
 
 struct TabButtonRedesigned: View {
-    let tab: Tab, isSelected: Bool, unseen: Int
+    let tab: Tab, isSelected: Bool, unseen: Int, tint: Color
     let ns: Namespace.ID  // shared by all the tabs, so the capsule slides from one to the next
     let select: () -> Void
     @State private var isHovered = false
@@ -223,7 +236,7 @@ struct TabButtonRedesigned: View {
                 .frame(maxWidth: 32).frame(height: 22)
                 .background {
                     if isSelected {
-                        Capsule().fill(tab == .music ? Color.islandAccent : tab.accent).matchedGeometryEffect(id: "tab", in: ns)
+                        Capsule().fill(tint).matchedGeometryEffect(id: "tab", in: ns)
                     } else if isHovered {
                         Capsule().fill(Color.white.opacity(0.15))
                     }

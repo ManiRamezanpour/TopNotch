@@ -71,7 +71,11 @@ let symbols = Tab.allCases.map(\.icon) + [
     "chevron.left", "chevron.right", "arrow.uturn.backward",
     "slider.vertical.3", "speaker.slash.fill", "speaker.fill", "app.dashed",
     "arrow.down.circle",
-]
+    "house.fill", "briefcase.fill", "ellipsis", "slider.horizontal.3", "cup.and.saucer.fill", "rectangle.dashed", "moon.fill", "clock.fill",
+    "gearshape.fill", "questionmark.circle.fill", "exclamationmark.triangle.fill", "arrow.left.arrow.right", "chevron.up", "chevron.down",
+    "arrow.counterclockwise", "sun.max.fill", "cloud.sun.fill", "cloud.fill", "cloud.fog.fill", "cloud.drizzle.fill", "cloud.snow.fill",
+    "cloud.bolt.rain.fill", "cloud.rain.fill",
+] + Widget.allCases.map(\.icon)
 
 /// Small uppercase mono label — the "HUD" voice.
 struct Caps: View {
@@ -454,7 +458,7 @@ struct IslandControls: View {
                         .padding(.trailing, 7)
                         .onTapGesture { withAnimation(spring) { s.tab = .cal } }
                         .help(Jalali.long(tl.date))
-                    Text(tl.date, format: .dateTime.hour(.twoDigits(amPM: .omitted)).minute()).foregroundStyle(Color.fg)
+                    Text(tl.date, format: .dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits)).foregroundStyle(Color.fg)
                     Text(tl.date, format: .dateTime.second(.twoDigits)).foregroundStyle(Color.fg3)
                         .padding(.leading, 3)
                 }
@@ -471,9 +475,10 @@ struct IslandControls: View {
 }
 
 struct Press: ButtonStyle {
+    var depth = 0.86  // big tiles sink less than small buttons
     func makeBody(configuration c: Configuration) -> some View {
         c.label.contentShape(Rectangle())
-            .scaleEffect(c.isPressed ? 0.86 : 1)
+            .scaleEffect(c.isPressed ? depth : 1)
             .animation(.spring(response: 0.2, dampingFraction: 0.6), value: c.isPressed)
     }
 }
@@ -1015,7 +1020,7 @@ struct MsgsPane: View {
                 HStack {
                     Text(x.title.isEmpty ? x.appName : x.title).font(sans(12, .semibold)).foregroundStyle(x.brand).lineLimit(1)
                     Spacer()
-                    Text(x.date, format: .dateTime.hour(.twoDigits(amPM: .omitted)).minute())
+                    Text(x.date, format: .dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits))
                         .font(mono(9, .medium)).foregroundStyle(Color.fg3)
                 }
                 Text(x.body).font(sans(12)).foregroundStyle(Color.fg).lineLimit(2)
