@@ -71,7 +71,7 @@ final class FirstClickHost<V: View>: NSHostingView<V> {
         panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
         panel.ignoresMouseEvents = true
         panel.becomesKeyOnlyIfNeeded = true  // only text fields grab the keyboard (and pin it open)
-        panel.contentView = FirstClickHost(rootView: NotchView(s: state, music: music, clip: clip, agents: agents, notifs: notifs, stats: stats, bridge: bridge, updater: updater, mixer: mixer))
+        panel.contentView = FirstClickHost(rootView: RedesignedNotchView(s: state, music: music, clip: clip, agents: agents, notifs: notifs, stats: stats, bridge: bridge, updater: updater, mixer: mixer))
 
         // the drop shelf: a liquid tab on the right screen edge, above the Dock
         shelfWindow = NotchPanel(contentRect: .init(origin: .zero, size: Shelf.canvas),
@@ -345,6 +345,7 @@ func selftest() {
 
     precondition(LyricLine.isRTL("دلم برات تنگ شده") && LyricLine.isRTL("جانم baby جانم"))
     precondition(!LyricLine.isRTL("I got 10 racks") && !LyricLine.isRTL("love you جان") && !LyricLine.isRTL("♪ ♪"))
+    precondition(clock(83.9) == "1:23" && clock(3661) == "1:01:01" && clock(-1) == "0:00")
     let m = Music(); m.lyrics = l
     precondition(m.line(at: 5) == nil && m.line(at: 13.5)!.text == "Yeah" && m.line(at: 70)!.i == 2)
 
