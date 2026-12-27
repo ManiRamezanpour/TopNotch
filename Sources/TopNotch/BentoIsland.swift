@@ -14,10 +14,12 @@ enum Page: String, CaseIterable {
 }
 
 extension NotchState {
-    static let wide = CGSize(width: 760, height: 280)
+    /// The full view's top bar. Its content starts `gap` below it and stops `foot` above the edge.
+    static func header(_ notch: CGFloat) -> CGFloat { max(36, notch) }
+    static let gap: CGFloat = 10, foot: CGFloat = 16, openFlare: CGFloat = 12
     /// Everything under the notch, page area and dock included.
     static let bentoWidth: CGFloat = 372, chrome: CGFloat = 66  // chrome: the gap under the notch, the dock and its margins
-    var openSize: CGSize { detail ? Self.wide : CGSize(width: Self.bentoWidth, height: notch.height + Self.chrome + Board.shared.height) }
+    var openSize: CGSize { detail ? expandedSize : CGSize(width: Self.bentoWidth, height: notch.height + Self.chrome + Board.shared.height) }
 
     func show(_ t: Tab) { withAnimation(spring) { tab = t; detail = true } }
 }
@@ -31,19 +33,22 @@ extension Color {
 struct BentoNotchView: View {
     let s: NotchState, music: Music, clip: Clip, agents: Agents, notifs: Notifs, stats: Stats, bridge: Bridge, updater: AppUpdater, mixer: Mixer
 
-    var flare: CGFloat { s.open ? 12 : 7 }
+    var flare: CGFloat { s.open ? NotchState.openFlare : NotchState.collapsedFlare }
+    /// The TV playing under the closed notch.
+    var miniTV: Bool { !s.open && toast == nil && s.tv.pinned && s.tv.selection != nil }
     var toast: Flash? { s.open ? nil : s.flash }
-    var lyricIsland: Bool { !s.open && toast == nil && music.island && music.playing && !music.lyrics.isEmpty }
+    var lyricIsland: Bool { !s.open && toast == nil && !miniTV && music.island && music.playing && !music.lyrics.isEmpty }
 
     var size: CGSize {
         if s.open { return s.openSize }
-        let w = s.notch.width + 2 * (110 + flare)
+        let w = s.notch.width + 2 * (NotchState.wing + flare)
         if toast != nil { return CGSize(width: max(w, AppDelegate.toast.width), height: s.notch.height + AppDelegate.toast.height) }
+        if miniTV { return s.pinnedTVSize }
         return lyricIsland ? CGSize(width: max(w, 620), height: s.notch.height + 58) : CGSize(width: w, height: s.notch.height)
     }
 
     var body: some View {
-        let shape = IslandNotchShape(top: flare, bottom: s.open ? 30 : toast != nil ? 18 : lyricIsland ? 24 : 10)
+        let shape = IslandNotchShape(top: flare, bottom: s.open ? 30 : toast != nil || miniTV ? 18 : lyricIsland ? 24 : 10)
         let glass = s.open && !s.detail
         ZStack(alignment: .top) {
             ZStack {
@@ -78,6 +83,22 @@ struct BentoNotchView: View {
                         .padding(.horizontal, flare + 4)
                         .transition(.opacity.animation(.easeInOut(duration: 0.18)))
                 }
+            }
+
+            // one web view for both places, so the video keeps playing as the island opens and closes
+            if let player = s.tv.player {
+                let full = s.open && s.detail && s.tab == .tv, tv = s.tv.dimensions, top = NotchState.header(s.notch.height) + NotchState.gap
+                TVPlayer(webView: player)
+                    .frame(width: tv.width, height: tv.height)
+                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                    // in the full view it sits exactly on TVPane's empty screen
+                    .padding(.top, full ? top + (s.expandedSize.height - top - NotchState.foot - tv.height) / 2 : s.notch.height)
+                    .offset(x: full ? (tv.width - s.expandedSize.width) / 2 + NotchState.openFlare + 16 : 0)
+                    .frame(width: size.width, height: size.height, alignment: .top)
+                    .clipShape(shape)
+                    .opacity(full || miniTV ? 1 : 0)
+                    .allowsHitTesting(full || miniTV)
+                    .accessibilityHidden(!(full || miniTV))
             }
         }
         .frame(width: size.width, height: size.height)
@@ -313,7 +334,7 @@ struct Bento: View {
 extension Tab {
     var title: String {
         switch self {
-        case .agents: "AI sessions"; case .music: "Music"; case .clip: "Clipboard"; case .notes: "Scratchpad"
+        case .agents: "AI sessions"; case .music: "Music"; case .tv: "TV"; case .clip: "Clipboard"; case .notes: "Scratchpad"
         case .cal: "Calendar"; case .github: "GitHub"; case .msgs: "Messages"; case .sys: "System"
         }
     }

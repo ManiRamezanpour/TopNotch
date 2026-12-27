@@ -294,7 +294,7 @@ private struct GeneralEditor: View {
             group("Permissions", .jade) {
                 permission("Accessibility", "Instant message cards", trusted, "Privacy_Accessibility")
                 permission("Full Disk Access", "Message history", !notifs.denied, "Privacy_AllFiles")
-                permission("Automation", "Apple Music and Spotify", nil, "Privacy_Automation")
+                permission("Automation", "Apple Music, Spotify and Chrome tabs", nil, "Privacy_Automation")
             }
             Button("Quit TopNotch") { NSApp.terminate(nil) }
         }

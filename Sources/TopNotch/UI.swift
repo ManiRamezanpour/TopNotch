@@ -31,6 +31,7 @@ extension Tab {
     var icon: String {
         switch self {
         case .agents: "sparkles"
+        case .tv: "tv"
         case .music: "waveform"
         case .clip: "doc.on.clipboard.fill"
         case .notes: "square.and.pencil"
@@ -42,7 +43,7 @@ extension Tab {
     }
     var label: String { self == .agents ? "agents" : rawValue }
     var accent: Color {
-        switch self { case .agents: .neon; case .music: .hot; case .clip: .ice; case .notes: .amber; case .cal: .jade; case .github: .neon; case .msgs: .violet; case .sys: .volt }
+        switch self { case .agents: .neon; case .music, .tv: .hot; case .clip: .ice; case .notes: .amber; case .cal: .jade; case .github: .neon; case .msgs: .violet; case .sys: .volt }
     }
 }
 
@@ -75,6 +76,7 @@ let symbols = Tab.allCases.map(\.icon) + [
     "gearshape.fill", "questionmark.circle.fill", "exclamationmark.triangle.fill", "arrow.left.arrow.right", "chevron.up", "chevron.down",
     "arrow.counterclockwise", "sun.max.fill", "cloud.sun.fill", "cloud.fill", "cloud.fog.fill", "cloud.drizzle.fill", "cloud.snow.fill",
     "cloud.bolt.rain.fill", "cloud.rain.fill",
+    "tv.fill", "play.circle",
 ] + Widget.allCases.map(\.icon)
 
 /// Small uppercase mono label — the "HUD" voice.
@@ -160,7 +162,7 @@ struct DotGrid: View {
                 }
             }
         }
-        .frame(width: AppDelegate.openSize.width, height: AppDelegate.openSize.height)
+        .frame(width: AppDelegate.largestPanel.width, height: AppDelegate.largestPanel.height)
         .mask(LinearGradient(colors: [.clear, .black.opacity(0.9)], startPoint: .top, endPoint: .bottom))
         .drawingGroup()
     }
@@ -169,16 +171,17 @@ struct DotGrid: View {
 struct NotchView: View {
     let s: NotchState, music: Music, clip: Clip, agents: Agents, notifs: Notifs, stats: Stats, bridge: Bridge, updater: AppUpdater, mixer: Mixer
 
-    var flare: CGFloat { s.open ? 14 : 7 }
-    var lyricIsland: Bool { !s.open && music.island && music.playing && !music.lyrics.isEmpty }
+    var flare: CGFloat { s.open ? 14 : NotchState.collapsedFlare }
+    var lyricIsland: Bool { !s.open && !(s.tv.pinned && s.tv.selection != nil) && music.island && music.playing && !music.lyrics.isEmpty }
     var toast: Flash? { s.open ? nil : s.flash }
     var accent: Color { toast?.color ?? (s.open && s.tab != .music ? s.tab.accent : music.tint) }
     var glow: Double { s.open ? 1 : toast != nil ? 1.8 : lyricIsland ? 0.55 : 0 }
 
     var size: CGSize {
-        if s.open { return AppDelegate.openSize }
+        if s.open { return s.expandedSize }
         let w = s.notch.width + 2 * (96 + flare)  // wings always out: the messages section lives there
         if toast != nil { return CGSize(width: max(w, AppDelegate.toast.width), height: s.notch.height + AppDelegate.toast.height) }
+        if s.tv.pinned, s.tv.selection != nil { return s.pinnedTVSize }
         return lyricIsland ? CGSize(width: max(w, 620), height: s.notch.height + 56) : CGSize(width: w, height: s.notch.height)
     }
 
@@ -217,6 +220,21 @@ struct NotchView: View {
                 }
             }
             .padding(.horizontal, flare + (s.open ? 16 : 10))
+
+            if let player = s.tv.player {
+                let expanded = s.open && s.tab == .tv
+                let mini = !s.open && s.tv.pinned && toast == nil
+                TVPlayer(webView: player)
+                    .frame(width: s.tv.dimensions.width, height: s.tv.dimensions.height)
+                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                    .padding(.top, s.notch.height + (expanded ? 12 : 0))
+                    .offset(x: expanded ? -s.expandedSize.width / 2 + s.tv.dimensions.width / 2 + 30 : 0)
+                    .frame(width: size.width, height: size.height, alignment: .top)
+                    .clipShape(shape)
+                    .opacity(expanded || mini ? 1 : 0)
+                    .allowsHitTesting(expanded || mini)
+                    .accessibilityHidden(!(expanded || mini))
+            }
         }
         .frame(width: size.width, height: size.height)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -388,6 +406,7 @@ struct Expanded: View {
             Group {
                 switch s.tab {
                 case .agents: AgentsPane(agents: agents, bridge: bridge)
+                case .tv: TVPane(tv: s.tv)
                 case .music: MusicPane(m: music, mixer: mixer)
                 case .clip: ClipPane(clip: clip)
                 case .notes: NotesPane()

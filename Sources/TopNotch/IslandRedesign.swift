@@ -199,12 +199,13 @@ struct RedesignedExpanded: View {
             }
             .lineLimit(1)
             .buttonStyle(Press())
-            .frame(height: max(36, s.notch.height))
+            .frame(height: NotchState.header(s.notch.height))
 
             Group {
                 switch s.tab {
                 case .agents: AgentsPaneRedesigned(agents: agents, bridge: bridge)
                 case .music: MusicPane(m: music, mixer: mixer)
+                case .tv: TVPane(tv: s.tv)
                 case .clip: ClipPane(clip: clip)
                 case .notes: NotesPane()
                 case .cal: CalPane()
@@ -620,7 +621,7 @@ struct RedesignedNotchView: View {
     var glow: Double { s.open ? 1 : toast != nil ? 1.8 : lyricIsland ? 0.55 : 0 }
 
     var size: CGSize {
-        if s.open { return AppDelegate.openSize }
+        if s.open { return s.expandedSize }
         let w = s.notch.width + 2 * (96 + flare)
         if toast != nil { return CGSize(width: max(w, AppDelegate.toast.width), height: s.notch.height + AppDelegate.toast.height) }
         return lyricIsland ? CGSize(width: max(w, 620), height: s.notch.height + 58) : CGSize(width: w, height: s.notch.height)
